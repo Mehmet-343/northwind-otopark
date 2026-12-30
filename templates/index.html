@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NorthwindPark — Yönetim Paneli</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(15, 23, 42, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-hover: rgba(30, 41, 59, 0.78);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #060b19;
+      color: var(--text-main);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -2;
+      pointer-events: none;
+    }
+
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: 0.45;
+      z-index: -1;
+      pointer-events: none;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      background: radial-gradient(circle, #3b82f6, #1d4ed8);
+      top: -100px;
+      left: 15%;
+    }
+    .orb-2 {
+      width: 380px;
+      height: 380px;
+      background: radial-gradient(circle, #8b5cf6, #6d28d9);
+      bottom: -80px;
+      right: 5%;
+      animation-delay: -6s;
+      animation-duration: 22s;
+    }
+    .orb-3 {
+      width: 300px;
+      height: 300px;
+      background: radial-gradient(circle, #10b981, #047857);
+      top: 45%;
+      left: 45%;
+      opacity: 0.25;
+      animation-delay: -11s;
+      animation-duration: 25s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(60px, -40px) scale(1.12); }
+      100% { transform: translate(-40px, 50px) scale(0.95); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+
+    .sidebar {
+      min-height: 100vh;
+      background: rgba(9, 14, 28, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--glass-border);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-icon {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    .sidebar .nav-link {
+      color: #cbd5e1;
+      border-radius: 12px;
+      padding: 11px 14px;
+      margin-bottom: 6px;
+      font-weight: 500;
+      transition: all 0.25s ease;
+      border: 1px solid transparent;
+    }
+    .sidebar .nav-link:hover, .sidebar .nav-link.active {
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.28), rgba(139, 92, 246, 0.14));
+      color: #fff;
+      border-color: rgba(96, 165, 250, 0.35);
+      transform: translateX(4px);
+    }
+
+    .card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color: var(--text-main);
+      animation: fadeUp 0.6s ease both;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .card:hover {
+      border-color: rgba(96, 165, 250, 0.45);
+      transform: translateY(-3px);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-header {
+      background: transparent !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+      color: var(--text-main);
+    }
+
+    .stat-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      backdrop-filter: blur(8px);
+    }
+
+    .text-muted { color: var(--text-muted) !important; }
+
+    .plate-badge {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      font-family: monospace;
+      letter-spacing: 1.5px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-left: 5px solid #3b82f6;
+      font-weight: 700;
+      font-size: 0.9rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .progress {
+      height: 10px;
+      border-radius: 10px;
+      background-color: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+    }
+    .progress-bar {
+      transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 10px;
+    }
+
+    .form-control, .form-select {
+      background-color: rgba(15, 23, 42, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      color: #f8fafc !important;
+      border-radius: 10px;
+    }
+    .form-control::placeholder { color: #64748b; }
+    .form-control:focus, .form-select:focus {
+      border-color: #60a5fa !important;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25) !important;
+    }
+    .form-select option {
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+
+    .table {
+      --bs-table-bg: transparent;
+      --bs-table-color: #e2e8f0;
+      --bs-table-hover-bg: rgba(59, 130, 246, 0.1);
+      --bs-table-hover-color: #ffffff;
+      --bs-table-striped-bg: rgba(255, 255, 255, 0.03);
+      --bs-table-striped-color: #e2e8f0;
+      --bs-table-border-color: rgba(255, 255, 255, 0.08);
+    }
+    .table thead th {
+      background-color: rgba(15, 23, 42, 0.5) !important;
+      color: #94a3b8 !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+      animation: pulseGlow 2s infinite;
+    }
+
+    .modal-content {
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      color: #f8fafc;
+    }
+    .btn-close { filter: invert(1); }
+    .zone-edit-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      border: none;
+      box-shadow: 0 6px 18px rgba(59, 130, 246, 0.35);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(99, 102, 241, 0.5);
+    }
+  </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+<div class="bg-orb orb-3"></div>
+
+<div class="container-fluid">
+  <div class="row">
+    <nav class="col-md-3 col-lg-2 d-md-block sidebar p-3">
+      <div class="d-flex align-items-center gap-2 mb-4 px-2 pt-2">
+        <div class="brand-icon text-white rounded-3 p-2">
+          <i class="bi bi-p-square-fill fs-5"></i>
+        </div>
+        <div>
+          <div class="fw-bold lh-1">NorthwindPark</div>
+          <small class="text-muted" style="font-size: 0.72rem;">Otopark Otomasyonu</small>
+        </div>
+      </div>
+
+      <ul class="nav flex-column mb-auto">
+        <li class="nav-item">
+          <a class="nav-link active" href="#genel"><i class="bi bi-speedometer2 me-2"></i>Genel Bakış</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#arac-giris"><i class="bi bi-plus-circle me-2"></i>Araç Girişi</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#iceridekiler"><i class="bi bi-car-front-fill me-2"></i>İçerideki Araçlar</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="#gecmis"><i class="bi bi-clock-history me-2"></i>Çıkış Geçmişi</a>
+        </li>
+        <li class="nav-item mt-3">
+          <button class="nav-link w-100 text-start border-0 bg-transparent" data-bs-toggle="modal" data-bs-target="#customerModal">
+            <i class="bi bi-person-plus me-2"></i>Yeni Abone Ekle
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link w-100 text-start border-0 bg-transparent" data-bs-toggle="modal" data-bs-target="#zoneModal">
+            <i class="bi bi-sliders me-2"></i>Tarife & Kapasite
+          </button>
+        </li>
+      </ul>
+
+      <div class="mt-auto p-3 rounded-4 d-flex align-items-center justify-content-between" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);">
+        <div class="d-flex align-items-center gap-2">
+          <span class="live-dot"></span>
+          <span class="small fw-semibold">Canlı</span>
+        </div>
+        <div class="small text-muted font-monospace" id="liveClock">--:--:--</div>
+      </div>
+    </nav>
+
+    <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+      <div id="genel" class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+          <h3 class="fw-bold mb-1">Otopark Yönetim Paneli</h3>
+          <p class="text-muted small mb-0">Anlık doluluk, plaka takibi ve tarife yönetimi</p>
+        </div>
+        <div class="d-flex gap-2 mt-2 mt-md-0">
+          <button class="btn btn-outline-light btn-sm px-3 rounded-3" data-bs-toggle="modal" data-bs-target="#customerModal">
+            <i class="bi bi-person-plus-fill me-1"></i>Abone Ekle
+          </button>
+          <button class="btn btn-primary btn-sm px-3 rounded-3" data-bs-toggle="modal" data-bs-target="#zoneModal">
+            <i class="bi bi-gear-fill me-1"></i>Tarifeler
+          </button>
+        </div>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show rounded-4 shadow" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">İçerideki Araç</div>
+                <h2 class="fw-bold mb-0">{{ active_count }}</h2>
+                <small class="text-info">Aktif giriş</small>
+              </div>
+              <div class="stat-icon bg-primary bg-opacity-25 text-info">
+                <i class="bi bi-car-front-fill"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Boş Kapasite</div>
+                <h2 class="fw-bold mb-0">{{ total_free }} <span class="fs-6 text-muted fw-normal">/ {{ total_cap_all }}</span></h2>
+                <small class="text-success">Müsait alan</small>
+              </div>
+              <div class="stat-icon bg-success bg-opacity-25 text-success">
+                <i class="bi bi-check-circle-fill"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Toplam Tahsilat</div>
+                <h2 class="fw-bold mb-0">{{ "%.2f"|format(total_revenue) }} ₺</h2>
+                <small class="text-warning">Son 25 çıkış</small>
+              </div>
+              <div class="stat-icon bg-warning bg-opacity-25 text-warning">
+                <i class="bi bi-cash-stack"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+          <div class="card p-3">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small">Kayıtlı Abone</div>
+                <h2 class="fw-bold mb-0">{{ customers|length }}</h2>
+                <small class="text-primary">Aktif müşteri</small>
+              </div>
+              <div class="stat-icon bg-info bg-opacity-25 text-info">
+                <i class="bi bi-people-fill"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+          <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-grid-1x2-fill text-info me-2"></i>Blok Doluluk Durumu</h6>
+            {% for z in zones %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <div>
+                  <span class="fw-semibold">{{ z.ProductName }}</span>
+                  <span class="badge bg-secondary bg-opacity-25 text-light border border-secondary border-opacity-25 ms-1">{{ z.CategoryName }}</span>
+                  <small class="text-muted ms-1">({{ "%.0f"|format(z.UnitPrice) }} ₺/saat)</small>
+                </div>
+                <small class="fw-semibold">{{ z.ActiveCount }} / {{ z.TotalCap }} Dolu ({{ z.OccupancyPct }}%)</small>
+              </div>
+              <div class="progress">
+                <div class="progress-bar {% if z.OccupancyPct > 80 %}bg-danger{% elif z.OccupancyPct > 50 %}bg-warning{% else %}bg-success{% endif %}" data-width="{{ z.OccupancyPct }}"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="card p-4 h-100">
+            <h6 class="fw-bold mb-2"><i class="bi bi-pie-chart-fill text-info me-2"></i>Kapasite Dağılımı</h6>
+            <div style="height: 195px; position: relative;">
+              <canvas id="occupancyChart" data-active="{{ active_count }}" data-free="{{ total_free }}"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="arac-giris" class="card p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-info me-2"></i>Hızlı Araç Girişi</h6>
+        <form action="/add" method="POST" class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Plaka</label>
+            <input type="text" name="plate" class="form-control" placeholder="13 ABC 123" required style="text-transform: uppercase;">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold text-muted">Park Alanı / Blok</label>
+            <select name="product_id" class="form-select" required>
+              {% for z in zones %}
+                <option value="{{ z.ProductID }}" {% if z.UnitsInStock == 0 %}disabled{% endif %}>
+                  {{ z.ProductName }} — {{ z.CategoryName }} ({{ "%.0f"|format(z.UnitPrice) }} ₺/sa, Boş: {{ z.UnitsInStock }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold text-muted">Sürücü / Abone</label>
+            <select name="customer_id" class="form-select" required>
+              {% for c in customers %}
+                <option value="{{ c.CustomerID }}">{{ c.ContactName }} ({{ c.CompanyName }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100 fw-semibold">
+              <i class="bi bi-box-arrow-in-right me-1"></i>Giriş Yap
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div id="iceridekiler" class="card mb-4 overflow-hidden">
+        <div class="card-header py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h6 class="fw-bold mb-0"><i class="bi bi-car-front-fill text-info me-2"></i>İçerideki Araçlar</h6>
+          <div class="input-group input-group-sm" style="max-width: 260px;">
+            <span class="input-group-text bg-transparent border-secondary border-opacity-50 text-muted"><i class="bi bi-search"></i></span>
+            <input type="text" id="searchInput" class="form-control border-start-0" placeholder="Plaka veya sürücü ara...">
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0" id="activeTable">
+            <thead class="small text-uppercase">
+              <tr>
+                <th class="ps-4">Plaka</th>
+                <th>Sürücü</th>
+                <th>Blok / Tip</th>
+                <th>Giriş Saati</th>
+                <th>Süre / Tahmini</th>
+                <th class="text-end pe-4">İşlem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for car in active_cars %}
+              <tr>
+                <td class="ps-4"><span class="plate-badge">{{ car.Plaka }}</span></td>
+                <td>
+                  <div class="fw-semibold">{{ car.Surucu }}</div>
+                  <small class="text-muted">{{ car.Tip }}</small>
+                </td>
+                <td>
+                  <span class="badge bg-primary bg-opacity-25 text-info">{{ car.Blok }}</span>
+                  <div class="small text-muted">{{ car.AracTipi }}</div>
+                </td>
+                <td class="small">{{ car.OrderDate }}</td>
+                <td>
+                  <div class="fw-semibold text-warning">{{ "%.2f"|format(car.EstFee) }} ₺</div>
+                  <small class="text-muted">{{ car.EstHours }} saat ({{ car.ElapsedMins }} dk)</small>
+                </td>
+                <td class="text-end pe-4">
+                  <form action="/checkout/{{ car.OrderID }}" method="POST" class="d-inline">
+                    <button class="btn btn-sm btn-success fw-semibold rounded-3">
+                      <i class="bi bi-box-arrow-right me-1"></i>Çıkış
+                    </button>
+                  </form>
+                  <form action="/delete/{{ car.OrderID }}" method="POST" class="d-inline" onsubmit="return confirm('{{ car.Plaka }} kaydı silinsin mi?')">
+                    <button class="btn btn-sm btn-outline-danger rounded-3"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-4">Şu an içeride araç bulunmuyor.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="gecmis" class="card overflow-hidden">
+        <div class="card-header py-3 px-4">
+          <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-muted me-2"></i>Son Çıkış Yapan Araçlar</h6>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle mb-0">
+            <thead class="small">
+              <tr>
+                <th class="ps-4">Plaka</th>
+                <th>Sürücü</th>
+                <th>Blok</th>
+                <th>Giriş</th>
+                <th>Çıkış</th>
+                <th>Süre</th>
+                <th class="text-end pe-4">Toplam Ücret</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for h in history %}
+              <tr>
+                <td class="ps-4 fw-semibold">{{ h.Plaka }}</td>
+                <td>{{ h.Surucu }}</td>
+                <td>{{ h.Blok }}</td>
+                <td class="small">{{ h.OrderDate }}</td>
+                <td class="small">{{ h.ShippedDate }}</td>
+                <td>{{ h.Saat }} saat</td>
+                <td class="text-end pe-4 text-success fw-bold">{{ "%.2f"|format(h.ToplamUcret) }} ₺</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="7" class="text-center text-muted py-4">Henüz çıkış kaydı yok.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="customerModal" tabindex="-1">
+  <div class="modal-dialog">
+    <form action="/customers/add" method="POST" class="modal-content rounded-4 shadow-lg">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Yeni Abone / Sürücü Ekle</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Abone Kodu</label>
+          <input type="text" name="customer_id" class="form-control" placeholder="Örn: ABONE3" maxlength="10" required style="text-transform: uppercase;">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Sürücü Adı Soyadı</label>
+          <input type="text" name="contact_name" class="form-control" placeholder="Örn: Mehmet Kaya" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold text-muted">Abonelik Tipi</label>
+          <select name="company_name" class="form-select">
+            <option value="Bireysel Abone">Bireysel Abone</option>
+            <option value="Kurumsal Abone">Kurumsal Abone</option>
+            <option value="VIP Abone">VIP Abone</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold text-muted">Telefon</label>
+          <input type="text" name="phone" class="form-control" placeholder="05xx xxx xx xx">
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">İptal</button>
+        <button type="submit" class="btn btn-primary fw-semibold">Kaydet</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="zoneModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content rounded-4 shadow-lg">
+      <div class="modal-header border-0">
+        <h5 class="modal-title fw-bold">Tarife ve Boş Kapasite Yönetimi</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        {% for z in zones %}
+        <form action="/zones/update/{{ z.ProductID }}" method="POST" class="row g-2 align-items-end mb-3 p-3 zone-edit-box rounded-3">
+          <div class="col-md-4">
+            <div class="fw-bold">{{ z.ProductName }}</div>
+            <small class="text-muted">{{ z.CategoryName }}</small>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1 text-muted">Saatlik Ücret (₺)</label>
+            <input type="number" step="0.5" name="unit_price" value="{{ z.UnitPrice }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small mb-1 text-muted">Boş Kapasite</label>
+            <input type="number" name="units_in_stock" value="{{ z.UnitsInStock }}" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-primary w-100">Güncelle</button>
+          </div>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  function updateClock() {
+    document.getElementById("liveClock").textContent = new Date().toLocaleTimeString("tr-TR");
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  document.querySelectorAll(".progress-bar[data-width]").forEach(bar => {
+    setTimeout(() => {
+      bar.style.width = bar.dataset.width + "%";
+    }, 150);
+  });
+
+  document.getElementById("searchInput").addEventListener("keyup", function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll("#activeTable tbody tr").forEach(row => {
+      row.style.display = row.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  });
+
+  const chartCanvas = document.getElementById("occupancyChart");
+  const activeCount = Number(chartCanvas.dataset.active);
+  const totalFree = Number(chartCanvas.dataset.free);
+
+  new Chart(chartCanvas.getContext("2d"), {
+    type: "doughnut",
+    data: {
+      labels: ["Dolu Yerler", "Boş Yerler"],
+      datasets: [{
+        data: [activeCount, totalFree],
+        backgroundColor: ["#3b82f6", "#10b981"],
+        borderWidth: 0,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { color: "#cbd5e1", padding: 16 }
+        }
+      },
+      cutout: "70%"
+    }
+  });
+
+  const bgCanvas = document.getElementById("bgCanvas");
+  const bctx = bgCanvas.getContext("2d");
+  let particles = [];
+
+  function resizeBg() {
+    bgCanvas.width = window.innerWidth;
+    bgCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeBg);
+  resizeBg();
+
+  for (let i = 0; i < 65; i++) {
+    particles.push({
+      x: Math.random() * bgCanvas.width,
+      y: Math.random() * bgCanvas.height,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      r: Math.random() * 2 + 1
+    });
+  }
+
+  function animateBg() {
+    bctx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+      if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+
+      bctx.beginPath();
+      bctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      bctx.fillStyle = "rgba(96, 165, 250, 0.55)";
+      bctx.fill();
+
+      for (let j = i + 1; j < particles.length; j++) {
+        const q = particles[j];
+        const dx = p.x - q.x;
+        const dy = p.y - q.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 130) {
+          bctx.beginPath();
+          bctx.moveTo(p.x, p.y);
+          bctx.lineTo(q.x, q.y);
+          bctx.strokeStyle = "rgba(99, 102, 241, " + (1 - dist / 130) * 0.25 + ")";
+          bctx.lineWidth = 1;
+          bctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(animateBg);
+  }
+  animateBg();
+</script>
+</body>
+</html>
